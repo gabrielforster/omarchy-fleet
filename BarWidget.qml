@@ -1,0 +1,248 @@
+import QtQuick
+import Quickshell.Io
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+
+BarWidget {
+    id: root
+    moduleName: "io.github.gabrielforster.fleet"
+    implicitWidth: button.implicitWidth
+    implicitHeight: button.implicitHeight
+    property bool popupOpen: false
+    property bool paused: false
+    property bool expanded: false
+    property var rows: []
+    property var warnings: []
+    property var updated: null
+    readonly property var monitored: rows.filter(r => r.length === 5)
+    readonly property var others: rows.filter(r => r.length === 4)
+    readonly property color ink: Commons.Color.popups.text
+    readonly property color accent: Qt.tint(root.ink, Qt.alpha(Commons.Color.accent, 0.45))
+
+    function close() { popupOpen = false }
+    function refresh() {
+        if (popupOpen && !paused && !reader.running) reader.running = true
+    }
+    function temp(n) {
+        return n == null ? "—" : Commons.I18n.formatNumber(n) + " °C"
+    }
+    function rate(n) {
+        let i = 0
+        while (n >= 1024 && i < 4) { n /= 1024; ++i }
+        return Commons.I18n.formatNumber(n, i && n < 10 ? 1 : 0) + " " + ["B","KiB","MiB","GiB","TiB"][i] + "/s"
+    }
+    onPopupOpenChanged: {
+        if (popupOpen && !paused) { rows = []; warnings = []; updated = null; refresh() }
+    }
+
+    Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+    Timer {
+        interval: 8000
+        running: root.popupOpen && !root.paused
+        repeat: true
+        onTriggered: root.refresh()
+    }
+    Process {
+        id: reader
+        command: ["python3", "-I", decodeURIComponent(Qt.resolvedUrl("fleet.py").toString().replace(/^file:\/\//, ""))]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const result = JSON.parse(text)
+                    root.rows = result.rows
+                    root.warnings = result.warnings
+                    root.updated = new Date()
+                } catch (_) {
+                    root.rows = []
+                    root.warnings = ["error"]
+                    root.updated = null
+                }
+            }
+        }
+    }
+    WidgetButton {
+        id: button
+        anchors.fill: parent
+        bar: root.bar
+        text: "󰒋"
+        tooltipText: strings.t("tooltip")
+        onPressed: root.popupOpen = !root.popupOpen
+    }
+
+    component LabelText: Text {
+        textFormat: Text.PlainText
+        color: root.ink
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        elide: Text.ElideRight
+    }
+    component Rule: Rectangle {
+        width: parent.width
+        height: 1
+        color: root.ink
+        opacity: 0.18
+    }
+    PopupCard {
+        id: popup
+        anchorItem: root
+        bar: root.bar
+        owner: root
+        open: root.popupOpen
+        contentWidth: fittedContentWidth(Style.space(570))
+        contentHeight: fittedContentHeight(body.implicitHeight, Style.space(620))
+
+        Flickable {
+            anchors.fill: parent
+            contentHeight: body.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: body
+                width: parent.width
+                spacing: Style.space(12)
+                Row {
+                    width: parent.width
+                    LabelText {
+                        width: parent.width * 0.32
+                        text: strings.t("title")
+                        font.bold: true
+                        font.pixelSize: Style.font.subtitle
+                    }
+                    LabelText {
+                        width: parent.width * 0.48
+                        opacity: 0.75
+                        text: root.paused ? strings.t("paused") : root.updated ?
+                            strings.t("live").arg(Commons.I18n.formatNumber(root.monitored.filter(r => r[4]).length)).arg(Commons.I18n.formatNumber(root.monitored.length)) :
+                            root.warnings.length ? "" : strings.t("busy")
+                    }
+                    LabelText {
+                        width: parent.width * 0.2
+                        horizontalAlignment: Text.AlignRight
+                        color: root.accent
+                        text: strings.t(root.paused ? "resume" : "pause")
+                        TapHandler { onTapped: { root.paused = !root.paused; root.refresh() } }
+                    }
+                }
+                Repeater {
+                    model: root.warnings
+                    LabelText { required property string modelData; text: strings.t(modelData); color: Commons.Color.warning }
+                }
+                Repeater {
+                    model: root.monitored
+                    Column {
+                        id: host
+                        required property var modelData
+                        readonly property var values: modelData[4]
+                        width: body.width
+                        spacing: Style.space(8)
+                        Rule {}
+                        Row {
+                            width: parent.width
+                            LabelText {
+                                width: parent.width * 0.45
+                                font.bold: true
+                                text: host.modelData[0]
+                            }
+                            LabelText {
+                                width: parent.width * 0.55
+                                horizontalAlignment: Text.AlignRight
+                                color: host.values ? root.ink : Commons.Color.warning
+                                opacity: host.values ? 0.8 : 1
+                                text: host.values ? "↓ " + root.rate(host.values[3]) + "   ↑ " + root.rate(host.values[4]) : strings.t("failed")
+                            }
+                        }
+                        Row {
+                            width: parent.width
+                            spacing: Style.space(18)
+                            visible: !!host.values
+                            Repeater {
+                                model: 3
+                                Column {
+                                    required property int index
+                                    readonly property int value: host.values ? host.values[index] : 0
+                                    width: (host.width - Style.space(18)*2)/3
+                                    spacing: Style.space(5)
+                                    Row {
+                                        width: parent.width
+                                        LabelText {
+                                            width: parent.width * 0.6
+                                            opacity: 0.75
+                                            text: ["CPU", "RAM", strings.t("disk")][index]
+                                        }
+                                        LabelText {
+                                            width: parent.width * 0.4
+                                            horizontalAlignment: Text.AlignRight
+                                            text: Commons.I18n.formatNumber(value) + "%"
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: parent.width
+                                        height: Style.space(4)
+                                        radius: height/2
+                                        color: Qt.alpha(root.ink, 0.14)
+                                        Rectangle {
+                                            width: parent.width * value/100
+                                            height: parent.height
+                                            radius: parent.radius
+                                            color: value >= 90 ? Commons.Color.urgent : root.accent
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Row {
+                            width: parent.width
+                            visible: !!host.values
+                            LabelText {
+                                width: parent.width * 0.32
+                                text: "CPU  " + root.temp(host.values ? host.values[5] : null)
+                                color: host.values && host.values[5] >= 90 ? Commons.Color.urgent : root.ink
+                            }
+                            Column {
+                                width: parent.width * 0.68
+                                spacing: Style.space(4)
+                                Repeater {
+                                    model: host.values ? host.values[6] : []
+                                    LabelText {
+                                        required property var modelData
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignRight
+                                        readonly property string load: modelData[1] == null ? "—" : Commons.I18n.formatNumber(modelData[1]) + "%"
+                                        text: modelData[0] === "Intel" ? strings.t("awake").arg(load) :
+                                            modelData[0] + " GPU  " + load + "  ·  " + root.temp(modelData[2])
+                                        color: modelData[2] >= 90 ? Commons.Color.urgent : root.ink
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Rule {}
+                LabelText {
+                    width: parent.width
+                    visible: root.others.length > 0
+                    text: (root.expanded ? "▾  " : "▸  ") + strings.t("devices").arg(Commons.I18n.formatNumber(root.others.length))
+                    color: root.accent
+                    TapHandler { onTapped: root.expanded = !root.expanded }
+                }
+                Repeater {
+                    model: root.expanded ? root.others : []
+                    Row {
+                        id: peer
+                        required property var modelData
+                        width: body.width
+                        LabelText { width: parent.width*0.4; text: peer.modelData[0] }
+                        LabelText { width: parent.width*0.36; opacity: 0.65; text: peer.modelData[1] === "lan" ? "LAN · " + peer.modelData[3] : "Tailscale" }
+                        LabelText { width: parent.width*0.24; horizontalAlignment: Text.AlignRight; text: strings.t(peer.modelData[2]) }
+                    }
+                }
+                LabelText {
+                    visible: !!root.updated
+                    opacity: 0.6
+                    text: root.updated ? strings.t("updated").arg(root.updated.toLocaleTimeString(Qt.locale(Commons.I18n.formatLocale), "HH:mm:ss")) : ""
+                }
+            }
+        }
+    }
+}
