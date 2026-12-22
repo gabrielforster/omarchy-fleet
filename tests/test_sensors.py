@@ -33,9 +33,9 @@ class SensorsTest(unittest.TestCase):
             ["Intel", False, None],
             ["AMD", 50, 151],
         ]:
-            query.return_value = {"values": [0] * 5 + [60, [gpu]]}
+            query.return_value = {"values": [0, 0, [], 0, 0] + [60, [gpu]]}
             self.assertIsNone(fleet.metrics("lab"))
-        query.return_value = {"values": [0] * 5 + [None, []]}
+        query.return_value = {"values": [0, 0, [], 0, 0] + [None, []]}
         self.assertEqual(
             fleet.metrics("lab"), ("unknown", query.return_value["values"])
         )

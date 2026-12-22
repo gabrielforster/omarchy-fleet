@@ -9,6 +9,10 @@ BarWidget {
     moduleName: "io.github.gabrielforster.fleet"
     implicitWidth: button.implicitWidth
     implicitHeight: button.implicitHeight
+    readonly property string gpuMode: setting("gpu", "on") === "off" ? "off" : "on"
+    readonly property string diskMode: ["none","root","all"].includes(setting("disk","root")) ? setting("disk","root") : "root"
+    onGpuModeChanged: refresh()
+    onDiskModeChanged: refresh()
     property bool popupOpen: false
     property bool paused: false
     property bool expanded: false
@@ -45,7 +49,7 @@ BarWidget {
     }
     Process {
         id: reader
-        command: ["python3", "-I", decodeURIComponent(Qt.resolvedUrl("fleet.py").toString().replace(/^file:\/\//, ""))]
+        command: ["python3", "-I", decodeURIComponent(Qt.resolvedUrl("fleet.py").toString().replace(/^file:\/\//, "")), "--gpu", root.gpuMode, "--disk", root.diskMode]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -170,23 +174,27 @@ BarWidget {
                                 text: host.values ? "↓ " + root.rate(host.values[3]) + "   ↑ " + root.rate(host.values[4]) : strings.t("failed")
                             }
                         }
-                        Row {
+                        Grid {
+                            id: gauges
                             width: parent.width
-                            spacing: Style.space(18)
+                            columnSpacing: Style.space(18)
+                            rowSpacing: Style.space(7)
                             visible: !!host.values
+                            readonly property var entries: host.values ? [["CPU",host.values[0]], ["RAM",host.values[1]]].concat(host.values[2]) : []
+                            columns: entries.length === 3 ? 3 : 2
                             Repeater {
-                                model: 3
+                                model: gauges.entries
                                 Column {
-                                    required property int index
-                                    readonly property int value: host.values ? host.values[index] : 0
-                                    width: (host.width - Style.space(18)*2)/3
+                                    required property var modelData
+                                    readonly property int value: modelData[1]
+                                    width: (host.width - gauges.columnSpacing * (gauges.columns - 1)) / gauges.columns
                                     spacing: Style.space(5)
                                     Row {
                                         width: parent.width
                                         LabelText {
                                             width: parent.width * 0.6
                                             opacity: 0.75
-                                            text: ["CPU", "RAM", strings.t("disk")][index]
+                                            text: modelData[0] === "/" ? strings.t("disk") : modelData[0]
                                         }
                                         LabelText {
                                             width: parent.width * 0.4
@@ -221,7 +229,7 @@ BarWidget {
                                 width: parent.width * 0.68
                                 spacing: Style.space(4)
                                 Repeater {
-                                    model: host.values ? host.values[6] : []
+                                    model: host.values && root.gpuMode === "on" ? host.values[6] : []
                                     LabelText {
                                         required property var modelData
                                         width: parent.width

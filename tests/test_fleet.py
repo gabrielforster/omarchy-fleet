@@ -60,7 +60,7 @@ class FleetTest(unittest.TestCase):
     @patch.object(
         fleet,
         "metrics",
-        side_effect=lambda target: None if target else ("local", [0] * 5),
+        side_effect=lambda target, *_: None if target else ("local", [0] * 5),
     )
     def test_partial_failure(self, *_):
         result = fleet.snapshot()

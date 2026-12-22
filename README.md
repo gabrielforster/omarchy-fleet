@@ -6,6 +6,23 @@ Click the server stack in the Omarchy bar to compare Linux machines on your LAN 
 
 Run `./install.sh --section right` on an Omarchy desktop with Python 3, OpenSSH, coreutils and iproute2. Install the Tailscale CLI for tailnet discovery. Run the same command after pulling updates. The installer copies the widget into your Omarchy plugins directory and adds it to the bar.
 
+When an upgrade changes BarWidget.qml, the installer restarts the Omarchy shell to clear cached QML. This briefly reloads the desktop bar and panels.
+
+## Settings
+
+Use Fleet’s widget settings in Omarchy or run these commands to enable GPU readings and show all mounted local disks.
+
+```sh
+omarchy bar set io.github.gabrielforster.fleet gpu on
+omarchy bar set io.github.gabrielforster.fleet disk all
+```
+
+- GPU accepts `on` (default) or `off`. Turning it off skips GPU queries on every host, including nvidia-smi. CPU temperatures remain independent.
+- Disk accepts `none` (skip disk queries), `root` (default, only /), or `all` (root and mounted local block-backed filesystems). The same settings apply across all monitored hosts. Reopen the popup to see a fresh sample.
+- In all mode, Fleet shows up to 32 accessible filesystems with printable mount paths up to 128 characters long. It groups bind mounts and RAID aliases by device and Btrfs subvolumes by backing source. It prefers / and then shorter full mount paths. Unmounted drives, network shares, memory-backed mounts and container overlays are excluded from additional gauges.
+
+## Remote hosts
+
 The local machine works immediately. To collect from another Linux machine, set up an SSH alias with key authentication, verify its host key, and check that `ssh -o BatchMode=yes lab python3 --version` works. Create `~/.config/omarchy-fleet/hosts.json` (or use your XDG config directory).
 
 ```json
@@ -30,11 +47,11 @@ Fleet checks the SSH session’s client and server addresses against the local k
 Opening Fleet starts a snapshot and repeats it every eight seconds. Pause or close the popup to stop new requests. An in-flight request can finish. No history is stored. Each snapshot runs the bundled sample.py locally and streams it over SSH to each configured host in parallel. Remote machines need Python 3 and readable Linux procfs. No root, remote installation or new listening port is required. SSH runs in batch mode with strict host key checking. Discovered devices never become SSH targets automatically.
 
 - CPU and network rates use a 600 ms sample. Network rates count host traffic across interfaces, skipping loopback and common container and tunnel prefixes. Unusual virtual interfaces can double-count traffic. These are host totals, including traffic unrelated to Tailscale.
-- Memory uses MemAvailable. Disk / measures the filesystem mounted at `/` using `os.statvfs("/")`. Fleet rounds `100 × (1 − f_bfree / f_blocks)`. Shared space in the same filesystem counts once. Separate mounts, including other storage volumes, are excluded. Reserved space and rounding can make this differ from `df`.
+- Memory uses MemAvailable. Each disk gauge uses statvfs and rounds up like df. Used blocks are total minus free blocks. The percentage is used divided by the sum of used blocks and blocks available to ordinary users. A rounded 100% can still have a small amount of available space.
 - Tailscale online status comes from the local daemon. LAN discovery reads the IPv4 neighbor cache on physical interfaces. Reachable means recently confirmed by the kernel. Cached entries can be offline. Devices missing from the cache may be absent entirely.
 - Phones and other devices without SSH and Linux procfs show presence only. Per-device internet usage for the entire LAN would require telemetry from the router.
 
-Run `python3 -I fleet.py` to inspect one snapshot, including device addresses. For an unavailable row, verify the SSH alias, host key and remote Python interpreter. Run `python3 -m unittest discover -s tests` and `omarchy plugin validate "$PWD"` to check the project.
+Run `python3 -I fleet.py --gpu on --disk all` to inspect one snapshot, including device addresses. For an unavailable row, verify the SSH alias, host key and remote Python interpreter. Run `python3 -m unittest discover -s tests` and `omarchy plugin validate "$PWD"` to check the project.
 
 ## Sensors
 

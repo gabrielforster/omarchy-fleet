@@ -1,5 +1,6 @@
 """Collect one snapshot. Only local configuration can select SSH destinations."""
 
+import argparse
 import concurrent.futures
 import ipaddress
 import json
@@ -107,22 +108,45 @@ def connection_route(endpoints):
     return "unknown"
 
 
-def metrics(target):
-    cmd = SSH + ["--", target, "python3 -I -"] if target else ["python3", "-I", "-"]
-    result = query(cmd, SOURCE, 1024)
+def valid_disks(rows):
+    return (
+        isinstance(rows, list)
+        and len(rows) <= 32
+        and all(
+            isinstance(row, list)
+            and len(row) == 2
+            and isinstance(row[0], str)
+            and row[0].startswith("/")
+            and len(row[0]) <= 128
+            and row[0].isprintable()
+            and type(row[1]) is int
+            and 0 <= row[1] <= 100
+            for row in rows
+        )
+    )
+
+
+def metrics(target, gpu="on", disk="root"):
+    if gpu not in ("on", "off") or disk not in ("none", "root", "all"):
+        raise ValueError("Invalid collection mode")
+    cmd = ["python3", "-I", "-", gpu, disk]
+    if target:
+        cmd = SSH + ["--", target] + cmd
+    result = query(cmd, SOURCE, 65536)
     if not isinstance(result, dict):
         return None
     values = result.get("values")
     if (
         isinstance(values, list)
         and len(values) == 7
+        and valid_disks(values[2])
         and optional(values[5], -40, 150)
         and isinstance(values[6], list)
         and len(values[6]) <= 8
         and all(valid_gpu(gpu) for gpu in values[6])
         and all(
             type(v) is int and 0 <= v <= cap
-            for v, cap in zip(values[:5], [100, 100, 100, 10**14, 10**14])
+            for v, cap in zip(values[:2] + values[3:5], [100, 100, 10**14, 10**14])
         )
     ):
         route = connection_route(result.get("endpoints")) if target else "local"
@@ -187,7 +211,7 @@ def inventory(config, tail, lan):
     return rows
 
 
-def snapshot():
+def snapshot(gpu="on", disk="root"):
     warnings = []
     try:
         config = hosts()
@@ -201,7 +225,8 @@ def snapshot():
             (n, s["ssh"]) for n, s in config.items()
         ]
         jobs = [
-            (name, target, pool.submit(metrics, target)) for name, target in targets
+            (name, target, pool.submit(metrics, target, gpu, disk))
+            for name, target in targets
         ]
         rows = []
         for name, target, job in jobs:
@@ -221,4 +246,8 @@ def snapshot():
 
 
 if __name__ == "__main__":
-    print(json.dumps(snapshot()))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--gpu", choices=["on", "off"], default="on")
+    parser.add_argument("--disk", choices=["none", "root", "all"], default="root")
+    args = parser.parse_args()
+    print(json.dumps(snapshot(args.gpu, args.disk)))
