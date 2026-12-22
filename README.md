@@ -15,9 +15,11 @@ Use Fleet’s widget settings in Omarchy or run these commands to enable GPU rea
 ```sh
 omarchy bar set io.github.gabrielforster.fleet gpu on
 omarchy bar set io.github.gabrielforster.fleet disk all
+omarchy bar set io.github.gabrielforster.fleet intervalSeconds 8 --json
+omarchy bar set io.github.gabrielforster.fleet closedIntervalSeconds 60 --json
 ```
 
-- Background refresh defaults to eight seconds. Set `intervalSeconds` from 5 to 3600, for example `omarchy bar set io.github.gabrielforster.fleet intervalSeconds 30 --json`.
+- Fleet polls every eight seconds while open (`intervalSeconds`) and every 60 seconds while closed (`closedIntervalSeconds`). Each setting accepts 5 to 3600 seconds. Set both to the same value for a fixed schedule.
 - GPU accepts `on` (default) or `off`. Turning it off skips GPU queries on every host, including nvidia-smi. CPU temperatures remain independent.
 - Disk accepts `none` (skip disk queries), `root` (default, only /), or `all` (root and mounted local block-backed filesystems). The same settings apply across all monitored hosts. Changes apply on the next scheduled sample.
 - In all mode, Fleet shows up to 32 accessible filesystems with printable mount paths up to 128 characters long. It groups bind mounts and RAID aliases by device and Btrfs subvolumes by backing source. It prefers / and then shorter full mount paths. Unmounted drives, network shares, memory-backed mounts and container overlays are excluded from additional gauges.
@@ -45,7 +47,7 @@ Fleet checks the SSH session’s client and server addresses against the local k
 
 ## Collection and privacy
 
-Fleet starts polling when the widget loads and continues with the popup closed. All monitors share one collector and the latest snapshot in memory. Opening and closing the popup never starts a request or resets the timer. The timestamp shows when the last snapshot finished. Slow requests skip overlapping ticks.
+Fleet starts polling when the widget loads and continues with the popup closed. All monitors share one collector and the latest snapshot in memory. Opening Fleet on any monitor displays cached data immediately. Switching intervals starts a new countdown without requesting data. Closing the last popup switches back to the closed interval. The timestamp shows when the last snapshot finished. Slow requests skip overlapping ticks.
 
 Pause stops polling across monitors until you resume or the widget reloads. An in-flight request can finish. Resume starts a fresh sample immediately. Background SSH sessions and GPU queries can affect power use, especially on laptops. Increase the interval or turn off GPU monitoring to reduce the impact.
 

@@ -11,11 +11,17 @@ BarWidget {
     implicitHeight: button.implicitHeight
     readonly property string gpuMode: setting("gpu", "on") === "off" ? "off" : "on"
     readonly property string diskMode: ["none","root","all"].includes(setting("disk","root")) ? setting("disk","root") : "root"
-    readonly property int intervalSeconds: Math.max(5, Math.min(3600, Number(setting("intervalSeconds", 8)) || 8))
-    // All screens read the first live widget's snapshot. Omarchy updates the
-    // host list when a monitor is added or removed.
-    readonly property var collector: bar && typeof bar.moduleWidgets === "function"
-        ? bar.moduleWidgets(moduleName)[0] || null : root
+    readonly property int openInterval: boundedInterval("intervalSeconds", 8)
+    readonly property int closedInterval: boundedInterval("closedIntervalSeconds", 60)
+    // The first live widget polls for every monitor. A popup on any screen
+    // switches the shared clock to the open interval.
+    readonly property var instances: bar && typeof bar.moduleWidgets === "function"
+        ? bar.moduleWidgets(moduleName) : [root]
+    readonly property var collector: instances[0] || null
+    readonly property bool anyOpen: instances.some(widget => widget && widget.popupOpen)
+    function boundedInterval(key, fallback) {
+        return Math.max(5, Math.min(3600, Number(setting(key, fallback)) || fallback))
+    }
     property bool pollingPaused: false
     readonly property bool paused: collector ? collector.pollingPaused : false
     property var snapshot: ({ rows: [], warnings: [], updated: null })
@@ -43,9 +49,12 @@ BarWidget {
     }
     Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
     Timer {
-        interval: root.intervalSeconds * 1000
+        id: pollTimer
+        interval: (root.anyOpen ? root.openInterval : root.closedInterval) * 1000
         running: root.collector === root && !root.paused
-        triggeredOnStart: true
+        // Only startup and resume fetch immediately. Changing the interval
+        // resets the countdown without starting a request.
+        onRunningChanged: if (running) Qt.callLater(root.refresh)
         repeat: true
         onTriggered: root.refresh()
     }
