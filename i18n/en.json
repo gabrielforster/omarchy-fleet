@@ -2,7 +2,7 @@
   "awake":"Intel GPU awake  %1",
   "title":"Fleet", "tooltip":"Fleet · Click to monitor devices", "busy":"Reading devices…",
   "error":"Could not read devices", "config":"Check hosts.json", "tailError":"Tailscale unavailable", "lanError":"LAN unavailable", "limit":"Showing first 256 devices",
-  "local":"This computer", "ssh":"SSH", "failed":"Unavailable", "disk":"Disk /",
+  "local":"Local", "tail":"Tailscale", "lan":"LAN", "unknown":"Unknown", "failed":"Unavailable", "disk":"Disk /",
   "devices":"Other devices (%1)", "online":"Online", "offline":"Offline", "recent":"Reachable", "cached":"Cached",
   "live":"%1 of %2 reporting", "pause":"Pause", "resume":"Resume", "paused":"Paused", "updated":"Updated %1"
 }

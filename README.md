@@ -19,6 +19,12 @@ The local machine works immediately. To collect from another Linux machine, set 
 
 The SSH alias determines the connection route and user. Use a Tailscale destination for access away from home. Addresses only suppress duplicate discovery rows. Keep them current when DHCP leases change. Up to 16 remote hosts, eight addresses each, and 256 total rows are supported.
 
+## Connection labels
+
+Each successful sample shows how Fleet reached that machine. **Local** identifies this computer. **Tailscale** means Linux routes the SSH connection through tailscale0, even when Tailscale uses a direct Wi-Fi or Ethernet link underneath. **LAN** means a directly connected physical interface without a gateway.
+
+Fleet checks the SSH session’s client and server addresses against the local kernel route on each refresh. It discards those addresses after classification. A missing route, jump host, gateway or unrecognized interface can yield **Unknown**. Failed samples have no badge. Under **Other devices**, labels describe discovery sources only.
+
 ## Collection and privacy
 
 Opening Fleet starts a snapshot and repeats it every eight seconds. Pause or close the popup to stop new requests. An in-flight request can finish. No history is stored. Each snapshot runs the bundled sample.py locally and streams it over SSH to each configured host in parallel. Remote machines need Python 3 and readable Linux procfs. No root, remote installation or new listening port is required. SSH runs in batch mode with strict host key checking. Discovered devices never become SSH targets automatically.

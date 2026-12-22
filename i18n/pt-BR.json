@@ -2,7 +2,7 @@
   "awake":"GPU Intel ativa (fora de RC6)  %1",
   "title":"Dispositivos", "tooltip":"Clique para monitorar os dispositivos", "busy":"Consultando dispositivos…",
   "error":"Falha ao consultar dispositivos", "config":"Confira hosts.json", "tailError":"Tailscale indisponível", "lanError":"Rede local indisponível", "limit":"Exibindo os primeiros 256 dispositivos",
-  "local":"Este computador", "ssh":"SSH", "failed":"Indisponível", "disk":"Disco /",
+  "local":"Local", "tail":"Tailscale", "lan":"LAN", "unknown":"Incerta", "failed":"Indisponível", "disk":"Disco /",
   "devices":"Outros dispositivos (%1)", "online":"Online", "offline":"Offline", "recent":"Acessível", "cached":"Em cache",
   "live":"%1 de %2 enviando dados", "pause":"Pausar", "resume":"Retomar", "paused":"Pausado", "updated":"Atualizado às %1"
 }

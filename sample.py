@@ -136,4 +136,6 @@ def sample():
 
 
 if __name__ == "__main__":
-    print(json.dumps(sample()))
+    connection = os.environ.get("SSH_CONNECTION", "").split()
+    endpoints = connection[::2] if len(connection) == 4 else []
+    print(json.dumps({"values": sample(), "endpoints": endpoints}))

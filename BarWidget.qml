@@ -139,10 +139,28 @@ BarWidget {
                         Rule {}
                         Row {
                             width: parent.width
-                            LabelText {
+                            Row {
                                 width: parent.width * 0.45
-                                font.bold: true
-                                text: host.modelData[0]
+                                spacing: Style.space(8)
+                                LabelText {
+                                    width: Math.max(0, Math.min(implicitWidth, parent.width - (badge.visible ? badge.width : 0) - parent.spacing))
+                                    font.bold: true
+                                    text: host.modelData[0]
+                                }
+                                Rectangle {
+                                    id: badge
+                                    visible: !!host.values
+                                    width: routeText.implicitWidth + Style.space(12)
+                                    height: routeText.implicitHeight + Style.space(2)
+                                    radius: Style.space(4)
+                                    color: Qt.alpha(root.accent, 0.15)
+                                    LabelText {
+                                        id: routeText
+                                        anchors.centerIn: parent
+                                        font.pixelSize: Math.max(10, Style.font.body - Style.space(1))
+                                        text: strings.t(host.modelData[1])
+                                    }
+                                }
                             }
                             LabelText {
                                 width: parent.width * 0.55

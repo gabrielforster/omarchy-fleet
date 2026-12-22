@@ -77,9 +77,42 @@ def valid_gpu(row):
     )
 
 
+def connection_route(endpoints):
+    """Check the local route for this SSH session's client and server IPs."""
+    if not isinstance(endpoints, list) or len(endpoints) != 2:
+        return "unknown"
+    try:
+        client, server = (
+            ipaddress.ip_address(addr)
+            for addr in endpoints
+            if isinstance(addr, str) and "%" not in addr
+        )
+    except ValueError:
+        return "unknown"
+    if client.version != server.version:
+        return "unknown"
+    routes = query(["ip", "-j", "route", "get", str(server), "from", str(client)])
+    if not routes or len(routes) != 1:
+        return "unknown"
+    route = routes[0]
+    device = route.get("dev", "")
+    if device == "tailscale0":
+        return "tail"
+    if (
+        device
+        and "gateway" not in route
+        and (Path("/sys/class/net") / device / "device").exists()
+    ):
+        return "lan"
+    return "unknown"
+
+
 def metrics(target):
     cmd = SSH + ["--", target, "python3 -I -"] if target else ["python3", "-I", "-"]
-    values = query(cmd, SOURCE, 512)
+    result = query(cmd, SOURCE, 1024)
+    if not isinstance(result, dict):
+        return None
+    values = result.get("values")
     if (
         isinstance(values, list)
         and len(values) == 7
@@ -92,7 +125,8 @@ def metrics(target):
             for v, cap in zip(values[:5], [100, 100, 100, 10**14, 10**14])
         )
     ):
-        return values
+        route = connection_route(result.get("endpoints")) if target else "local"
+        return route, values
 
 
 def hosts(path=CONFIG):
@@ -169,16 +203,13 @@ def snapshot():
         jobs = [
             (name, target, pool.submit(metrics, target)) for name, target in targets
         ]
-        rows = [
-            [
-                name,
-                "ssh" if target else "local",
-                "live" if job.result() else "failed",
-                target or "",
-                job.result(),
-            ]
-            for name, target, job in jobs
-        ]
+        rows = []
+        for name, target, job in jobs:
+            result = job.result()
+            route, values = result or ("unknown" if target else "local", None)
+            rows.append(
+                [name, route, "live" if result else "failed", target or "", values]
+            )
         if not tail.result() or tail.result().get("BackendState") != "Running":
             warnings.append("tailError")
         if lan.result() is None:
