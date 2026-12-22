@@ -11,14 +11,19 @@ BarWidget {
     implicitHeight: button.implicitHeight
     readonly property string gpuMode: setting("gpu", "on") === "off" ? "off" : "on"
     readonly property string diskMode: ["none","root","all"].includes(setting("disk","root")) ? setting("disk","root") : "root"
-    onGpuModeChanged: refresh()
-    onDiskModeChanged: refresh()
+    readonly property int intervalSeconds: Math.max(5, Math.min(3600, Number(setting("intervalSeconds", 8)) || 8))
+    // All screens read the first live widget's snapshot. Omarchy updates the
+    // host list when a monitor is added or removed.
+    readonly property var collector: bar && typeof bar.moduleWidgets === "function"
+        ? bar.moduleWidgets(moduleName)[0] || null : root
+    property bool pollingPaused: false
+    readonly property bool paused: collector ? collector.pollingPaused : false
+    property var snapshot: ({ rows: [], warnings: [], updated: null })
     property bool popupOpen: false
-    property bool paused: false
     property bool expanded: false
-    property var rows: []
-    property var warnings: []
-    property var updated: null
+    readonly property var rows: collector ? collector.snapshot.rows : []
+    readonly property var warnings: collector ? collector.snapshot.warnings : []
+    readonly property var updated: collector ? collector.snapshot.updated : null
     readonly property var monitored: rows.filter(r => r.length === 5)
     readonly property var others: rows.filter(r => r.length === 4)
     readonly property color ink: Commons.Color.popups.text
@@ -26,7 +31,7 @@ BarWidget {
 
     function close() { popupOpen = false }
     function refresh() {
-        if (popupOpen && !paused && !reader.running) reader.running = true
+        if (collector === root && !paused && !reader.running) reader.running = true
     }
     function temp(n) {
         return n == null ? "—" : Commons.I18n.formatNumber(n) + " °C"
@@ -36,14 +41,11 @@ BarWidget {
         while (n >= 1024 && i < 4) { n /= 1024; ++i }
         return Commons.I18n.formatNumber(n, i && n < 10 ? 1 : 0) + " " + ["B","KiB","MiB","GiB","TiB"][i] + "/s"
     }
-    onPopupOpenChanged: {
-        if (popupOpen && !paused) { rows = []; warnings = []; updated = null; refresh() }
-    }
-
     Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
     Timer {
-        interval: 8000
-        running: root.popupOpen && !root.paused
+        interval: root.intervalSeconds * 1000
+        running: root.collector === root && !root.paused
+        triggeredOnStart: true
         repeat: true
         onTriggered: root.refresh()
     }
@@ -54,13 +56,9 @@ BarWidget {
             onStreamFinished: {
                 try {
                     const result = JSON.parse(text)
-                    root.rows = result.rows
-                    root.warnings = result.warnings
-                    root.updated = new Date()
+                    root.snapshot = { rows: result.rows, warnings: result.warnings, updated: new Date() }
                 } catch (_) {
-                    root.rows = []
-                    root.warnings = ["error"]
-                    root.updated = null
+                    root.snapshot = { rows: root.snapshot.rows, warnings: ["error"], updated: root.snapshot.updated }
                 }
             }
         }
@@ -125,7 +123,7 @@ BarWidget {
                         horizontalAlignment: Text.AlignRight
                         color: root.accent
                         text: strings.t(root.paused ? "resume" : "pause")
-                        TapHandler { onTapped: { root.paused = !root.paused; root.refresh() } }
+                        TapHandler { onTapped: { if (root.collector) root.collector.pollingPaused = !root.paused } }
                     }
                 }
                 Repeater {

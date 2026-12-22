@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.gabrielforster.fleet",
   "name": "Fleet",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "author": "gabrielforster",
   "description": "Monitor Linux hosts and see Tailscale peers and LAN neighbors.",
   "kinds": [
@@ -19,7 +19,8 @@
     "defaultSection": "right",
     "defaults": {
       "gpu": "on",
-      "disk": "root"
+      "disk": "root",
+      "intervalSeconds": 8
     },
     "schema": [
       {
@@ -42,6 +43,15 @@
           "all"
         ],
         "defaultValue": "root"
+      },
+      {
+        "key": "intervalSeconds",
+        "type": "integer",
+        "label": "Background refresh interval (seconds)",
+        "min": 5,
+        "max": 3600,
+        "step": 1,
+        "defaultValue": 8
       }
     ]
   }
