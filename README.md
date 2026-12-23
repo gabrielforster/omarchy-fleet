@@ -87,3 +87,7 @@ Fleet shows the hottest available CPU package or control sensor from coretemp, k
 - Intel shows the estimated percentage of the sample spent outside the RC6 low-power state when the kernel exposes an enabled residency counter. Awake time includes idle time and can overestimate GPU work. Fleet leaves Intel GPU temperature out because a CPU package sensor cannot distinguish it.
 
 The addresses above are reserved documentation examples. Replace them with your own addresses and keep hosts.json outside the repository.
+
+## License
+
+[MIT License](LICENSE) © 2026 Gabriel Rocha.

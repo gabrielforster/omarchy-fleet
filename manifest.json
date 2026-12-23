@@ -4,6 +4,7 @@
   "name": "Fleet",
   "version": "1.5.0",
   "author": "gabrielforster",
+  "license": "MIT",
   "description": "Monitor Linux hosts and see Tailscale peers and LAN neighbors.",
   "kinds": [
     "bar-widget"
